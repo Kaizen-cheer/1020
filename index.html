@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกคะแนนและตัดเกรด</title>
+    <style>
+        /* --- ตัวแปรสีโทนน้ำเงิน-เหลือง --- */
+        :root {
+            --primary-blue: #1e3a8a;    /* น้ำเงินเข้มหลัก */
+            --light-blue: #3b82f6;      /* น้ำเงินสว่างสำหรับปุ่ม */
+            --bg-blue: #f0f4f8;         /* ฟ้าอมเทาสำหรับพื้นหลัง */
+            --accent-yellow: #f59e0b;   /* เหลืองทองสำหรับเน้นจุดสำคัญ */
+            --hover-yellow: #d97706;    /* เหลืองเข้มตอน Hover */
+            --text-dark: #1f2937;
+            --white: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-blue);
+            color: var(--text-dark);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        /* --- Header --- */
+        header {
+            background-color: var(--primary-blue);
+            color: var(--white);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 5px solid var(--accent-yellow);
+        }
+
+        header h1 {
+            font-size: 24px;
+        }
+
+        /* --- ตัวสลับสถานะ ครู/นักเรียน (Simulate Role) --- */
+        .role-switcher {
+            background-color: rgba(255, 255, 255, 0.2);
+            padding: 5px;
+            border-radius: 20px;
+        }
+
+        .role-btn {
+            background: none;
+            border: none;
+            color: var(--white);
+            padding: 8px 15px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .role-btn.active {
+            background-color: var(--accent-yellow);
+            color: var(--primary-blue);
+        }
+
+        /* --- ตารางคะแนน --- */
+        .table-container {
+            background-color: var(--white);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--primary-blue);
+            color: var(--white);
+            padding: 12px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 4px;
+        }
+        th:first-child {
+            border-top-left-radius: 4px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        tr:hover {
+            background-color: #f8fafc;
+        }
+
+        /* --- ปุ่มปรับคะแนน (เฉพาะครู) --- */
+        .btn-score {
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 5px;
+            transition: 0.2s;
+        }
+
+        .btn-inc {
+            background-color: var(--accent-yellow);
+            color: var(--primary-blue);
+        }
+        .btn-inc:hover { background-color: var(--hover-yellow); }
+
+        .btn-dec {
+            background-color: #ef4444;
+            color: white;
+        }
+        .btn-dec:hover { background-color: #dc2626; }
+
+        /* --- สถานะแจ้งเตือนสิทธิ์ --- */
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .badge-teacher { background-color: #d1fae5; color: #065f46; }
+        .badge-student { background-color: #fee2e2; color: #991b1b; }
+
+        /* สำหรับซ่อนปุ่มปรับคะแนนเมื่อเป็นนักเรียน */
+        .teacher-only {
+            display: none;
+        }
+        body.role-teacher .teacher-only {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="role-teacher"> <!-- เริ่มต้นด้วยสิทธิ์ครูเป็นค่าเริ่มต้น -->
+
+<div class="container">
+    <header>
+        <div>
+            <h1>ระบบรวมคะแนนและตัดเกรดรายวิชา</h1>
+            <p style="font-size: 14px; margin-top: 5px; color: #cbd5e1;">โทนสีน้ำเงิน-เหลือง (Navy & Gold)</p>
+        </div>
+        <!-- ส่วนจำลองการสลับสิทธิ์เพื่อทดสอบระบบ -->
+        <div class="role-switcher">
+            <button class="role-btn active" onclick="switchRole('teacher', this)">มุมมองครู</button>
+            <button class="role-btn" onclick="switchRole('student', this)">มุมมองนักเรียน</button>
+        </div>
+    </header>
+
+    <div class="table-container">
+        <div id="role-status" class="badge badge-teacher">สิทธิ์: ครู (สามารถเพิ่ม/ลดคะแนนได้)</div>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>รหัสนักเรียน</th>
+                    <th>ชื่อ-นามสกุล</th>
+                    <th style="text-align: center;">คะแนนรวม (100)</th>
+                    <th style="text-align: center;">เกรด</th>
+                    <th class="teacher-only" style="text-align: center; width: 180px;">จัดการคะแนน</th>
+                </tr>
+            </thead>
+            <tbody id="student-list">
+                <!-- ข้อมูลจะถูกใส่ผ่าน JavaScript -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 1. ข้อมูลจำลองของนักเรียนในระบบ
+    let students = [
+        { id: "ST001", name: "นายสมชาย ใจดี", score: 85 },
+        { id: "ST002", name: "นางสาวสมศรี มีสุข", score: 72 },
+        { id: "ST003", name: "นายทวีศักดิ์ รักเรียน", score: 49 },
+        { id: "ST004", name: "นางสาววิภาดา ขยันเพียร", score: 64 },
+    ];
+
+    // 2. ฟังก์ชันคำนวณเกรดแบบอิงเกณฑ์ (80, 70, 60, 50)
+    function calculateGrade(score) {
+        if (score >= 80) return "A";
+        if (score >= 70) return "B";
+        if (score >= 60) return "C";
+        if (score >= 50) return "D";
+        return "F";
+    }
+
+    // 3. ฟังก์ชันแสดงผลตารางข้อมูล
+    function renderTable() {
+        const tbody = document.getElementById("student-list");
+        tbody.innerHTML = "";
+
+        students.forEach((student, index) => {
+            const row = document.createElement("tr");
+            
+            row.innerHTML = `
+                <td>${student.id}</td>
+                <td>${student.name}</td>
+                <td style="text-align: center; font-weight: bold;">${student.score}</td>
+                <td style="text-align: center;"><span style="padding: 4px 10px; border-radius: 4px; font-weight: bold; background-color: var(--bg-blue); color: var(--primary-blue);">${calculateGrade(student.score)}</span></td>
+                <td class="teacher-only" style="text-align: center;">
+                    <button class="btn-score btn-inc" onclick="changeScore(${index}, 1)">+1</button>
+                    <button class="btn-score btn-inc" onclick="changeScore(${index}, 5)">+5</button>
+                    <button class="btn-score btn-dec" onclick="changeScore(${index}, -1)">-1</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // 4. ฟังก์ชันเพิ่ม/ลดคะแนน (เฉพาะครู)
+    function changeScore(index, amount) {
+        // ตรวจสอบความปลอดภัยว่าคะแนนต้องอยู่ระหว่าง 0 - 100
+        let newScore = students[index].score + amount;
+        if (newScore >= 0 && newScore <= 100) {
+            students[index].score = newScore;
+            renderTable();
+        }
+    }
+
+    // 5. ฟังก์ชันสลับมุมมอง ครู/นักเรียน (เพื่อทดสอบระบบ)
+    function switchRole(role, btn) {
+        // เปลี่ยนคลาสที่ body เพื่อควบคุมการซ่อน/แสดงปุ่มด้วย CSS
+        if (role === 'teacher') {
+            document.body.className = "role-teacher";
+            document.getElementById("role-status").className = "badge badge-teacher";
+            document.getElementById("role-status").innerText = "สิทธิ์: ครู (สามารถเพิ่ม/ลดคะแนนได้)";
+        } else {
+            document.body.className = "role-student";
+            document.getElementById("role-status").className = "badge badge-student";
+            document.getElementById("role-status").innerText = "สิทธิ์: นักเรียน (ดูได้อย่างเดียวเท่านั้น)";
+        }
+
+        // เปลี่ยนสถานะปุ่มกดสลับ
+        document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    // เรียกใช้งานครั้งแรกเมื่อเปิดหน้าเว็บ
+    renderTable();
+</script>
+
+</body>
+</html>
